@@ -1,0 +1,19 @@
+# Datos confidenciales (Ley 29733): el repo es público, nunca subirlos
+data/*
+!data/.gitkeep
+*.xlsx
+*.xls
+*.csv
+*.parquet
+*.json.gz
+*.pkl
+
+# Secretos
+.env
+api_datos_y_api_key.md
+
+# Python
+__pycache__/
+.venv/
+venv/
+.ipynb_checkpoints/
