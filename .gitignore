@@ -1,5 +1,6 @@
 # Datos confidenciales (Ley 29733): el repo es público, nunca subirlos
 data/*
+salidas/
 !data/.gitkeep
 *.xlsx
 *.xls
