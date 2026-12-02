@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Del volante a la cuota · Codemaniacs</title>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--ink:#1d1d1b;--mut:#6b6b66;--line:#e4e3de;--a:#2f6fdf;--b:#b8b6ad;--bad:#d1453b;--ok:#2e9b62;--warn-bg:#fff4d6;--warn:#7a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#141413;--card:#1e1e1c;--ink:#ecebe6;--mut:#9d9c95;--line:#33332f;--a:#6c9cf0;--b:#5d5c56;--bad:#ef6b61;--ok:#4cc184;--warn-bg:#3a3014;--warn:#f0cf75}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1060px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:0 0 4px}
+.sub{color:var(--mut);margin:0 0 16px}
+.warn{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:10px 14px;margin:12px 0 20px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin:0 0 16px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.kpi b{display:block;font-size:28px;font-variant-numeric:tabular-nums}.kpi span{color:var(--mut);font-size:13px}
+.value p{margin:6px 0}.value dt{font-weight:600;margin-top:10px}.value dd{margin:2px 0 0}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:11px}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin:6px 0}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:500}td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto;max-height:520px;overflow-y:auto}
+.tag{font-size:11px;padding:1px 6px;border-radius:9px;border:1px solid var(--line);white-space:nowrap}
+.y1{color:var(--bad)}.y0{color:var(--mut)}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+input,select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+a{color:var(--a)}.note{color:var(--mut);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>Del volante a la cuota</h1>
+<p class="sub">Codemaniacs · HackCIS 2026 · reto Millennium. Panel de análisis del entregable 2 (probabilidad de atraso por cuota, 2 al 15 nov).</p>
+<div class="warn"><b>Datos 100 % sintéticos.</b> Todo lo que ves aquí lo generó <code>app/demo/simular.py</code> con contratos inventados que imitan el formato del reto. No contiene datos de Millennium ni de sus clientes; las cifras solo muestran cómo se lee el resultado, no el desempeño real.</div>
+
+<section class="card value">
+<h2>El problema de valor</h2>
+<dl>
+<dt>El dolor</dt>
+<dd>Cobranzas se entera del problema cuando la cuota ya lleva 7 días impaga. Para entonces el conductor ya dejó de generar ingresos hace una o dos semanas, la deuda se acumula (cuota semanal tras cuota semanal) y recuperar cuesta más: más llamadas, refinanciaciones y, en el peor caso, recuperar el vehículo.</dd>
+<dt>A quién</dt>
+<dd>Al equipo de cobranzas de Millennium, que cada semana puede contactar solo a una parte de la cartera, y al conductor, que recibe ayuda (reprogramar, plan de pago) antes de caer en mora en vez de una llamada de cobro después.</dd>
+<dt>Qué cambia</dt>
+<dd>El GPS ve el problema antes que el pago: cuando el auto deja de trabajar, el ingreso cae y la cuota falla una semana después. Ordenamos las cuotas por riesgo y entregamos al gestor una lista corta con el <i>motivo</i> y la <i>acción</i> sugerida.</dd>
+<dt>Cómo se mide</dt>
+<dd><b>Recall@20 %</b>: de todas las cuotas que terminan con 7+ días de atraso, qué parte estaba en el 20 % que marcamos. Es la métrica oficial y responde la pregunta del negocio: <span id="vtxt"></span></dd>
+</dl>
+</section>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="grid">
+<section class="card"><h2>Solo pagos vs pagos + GPS</h2><p class="note">Recall@20 % en backtest (cortes falsos de octubre) y en noviembre contra la verdad sintética al 30 nov.</p>
+<div class="leg"><span><i style="background:var(--b)"></i>Solo pagos</span><span><i style="background:var(--a)"></i>Pagos + GPS</span></div><div id="cmp"></div></section>
+<section class="card"><h2>Distribución de riesgo</h2><p class="note">Probabilidad del modelo pagos + GPS por cuota. Eje vertical en escala raíz para que se vean las colas. La línea marca el corte del top 20 %.</p>
+<div class="leg"><span><i style="background:var(--bad)"></i>Terminó atrasada</span><span><i style="background:var(--b)"></i>Pagó a tiempo</span></div><div id="hist"></div></section>
+</div>
+
+<div class="grid">
+<section class="card"><h2>Qué tipo de cliente atrapa cada modelo</h2><p class="note">Cuotas atrasadas dentro del top 20 %, por perfil sintético. El GPS gana en los que <b>dejan de trabajar</b> sin historial de mora.</p>
+<div class="leg"><span><i style="background:var(--b)"></i>Solo pagos</span><span><i style="background:var(--a)"></i>Pagos + GPS</span><span><i style="background:var(--line)"></i>Total atrasadas</span></div><div id="tipo"></div></section>
+<section class="card"><h2>Motivos de las alertas</h2><p class="note">Frecuencia de cada motivo en el top 20 % (una alerta puede tener hasta 3).</p><div id="mot"></div></section>
+</div>
+
+<section class="card"><h2>Lista para cobranzas (top 20 %)</h2>
+<p class="note">Así llega al gestor: cuota, probabilidad, motivo y acción. La columna «Resultado» solo existe porque los datos son sintéticos.</p>
+<div class="ctl"><input id="q" placeholder="Buscar cliente o motivo" aria-label="Buscar"><select id="ft" aria-label="Perfil"><option value="">Todos los perfiles</option></select></div>
+<div class="scroll"><table><thead><tr><th>Cliente</th><th>Cuota</th><th>Vence</th><th>Prob.</th><th>Motivo</th><th>Acción</th><th>Resultado</th></tr></thead><tbody id="tb"></tbody></table></div>
+</section>
+
+<section class="card"><h2>Archivos</h2>
+<p>Mismo formato que la entrega, con datos sintéticos: <a href="#" id="dl1">predicciones_cuota_sintetico.csv</a> · <a href="#" id="dl2">alertas_cuota_sintetico.csv</a> · <a href="datos.json">datos.json</a></p>
+<p class="note">Perfiles sintéticos: <b>puntual</b> paga a tiempo; <b>crónico</b> siempre algo tarde; <b>deterioro</b> baja el uso del auto y una semana después deja de pagar; <b>gps_caido</b> el GPS deja de reportar pero sigue pagando (prueba de falsas alarmas); <b>recupera</b> se atrasaba y ya se ordenó. Clientes ya en mora al 1 nov quedan fuera, como pide la regla del 30 nov. Generado <span id="gen"></span>.</p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id),pct=x=>Math.round(x*100)+'%',esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function bars(el,rows,keys,colors,max,opt={}){ // filas de barras horizontales agrupadas
+  const lw=opt.lw||110,W=460,bh=12,gap=4,gh=keys.length*(bh+gap)+12,H=rows.length*gh+4;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opt.label||'')}">`;
+  rows.forEach((r,i)=>{const y=i*gh;s+=`<text x="0" y="${y+bh+2}">${esc(r.label)}</text>`;
+    keys.forEach((k,j)=>{const v=r[k],w=Math.max(1,(W-lw-48)*v/max),yy=y+j*(bh+gap);
+      s+=`<rect x="${lw}" y="${yy}" width="${w}" height="${bh}" rx="2" fill="${colors[j]}"/><text x="${lw+w+4}" y="${yy+bh-2}">${opt.fmt?opt.fmt(v):v}</text>`;});});
+  el.innerHTML=s+'</svg>';
+}
+fetch('datos.json').then(r=>r.json()).then(D=>{
+  const A=css('--a'),B=css('--b'),BAD=css('--bad'),L=css('--line');
+  const capP=Math.round(D.recall.solo_pagos*D.atrasadas),capG=Math.round(D.recall.pagos_gps*D.atrasadas);
+  $('gen').textContent=D.generado+' (hora Lima)';
+  $('vtxt').textContent=`con las mismas ${D.k_top} llamadas por quincena, ¿cuántas cuotas que iban a caer en mora alcanzamos a tiempo? En estos datos sintéticos: ${capP} con solo pagos y ${capG} con pagos + GPS, de ${D.atrasadas}.`;
+  $('kpis').innerHTML=[[D.n_cuotas,`cuotas evaluadas (${D.n_clientes} clientes al día)`],[D.k_top,'alertas (top 20 %)'],
+    [pct(D.recall.solo_pagos),'Recall@20 % solo pagos'],[pct(D.recall.pagos_gps),'Recall@20 % pagos + GPS'],
+    [`+${capG-capP}`,'atrasos detectados a tiempo gracias al GPS']].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('');
+  const cmp=D.backtest.map(b=>({label:'Corte '+b.corte.slice(5,10).split('-').reverse().join('/'),p:b.solo_pagos,g:b.pagos_gps}));
+  cmp.push({label:'Nov (verdad 30/11)',p:D.recall.solo_pagos,g:D.recall.pagos_gps});
+  bars($('cmp'),cmp,['p','g'],[B,A],1,{fmt:pct,label:'Recall por modelo'});
+  // histograma apilado
+  const nb=20,h0=Array(nb).fill(0),h1=Array(nb).fill(0);D.cuotas.forEach(c=>{const i=Math.min(nb-1,Math.floor(c.pg*nb));(c.y?h1:h0)[i]++});
+  const thr=[...D.cuotas].map(c=>c.pg).sort((a,b)=>b-a)[D.k_top-1],mx=Math.max(...h0.map((v,i)=>v+h1[i]));
+  const W=460,H=200,pb=20,bw=(W-50)/nb,sq=Math.sqrt,M=sq(mx);let s=`<svg viewBox="0 0 ${W} ${H+pb}" role="img" aria-label="Histograma de probabilidad">`;
+  for(let i=0;i<nb;i++){const x=30+i*bw,t=(H-10)*sq(h0[i]+h1[i])/M,b=h0[i]+h1[i]?t*h1[i]/(h0[i]+h1[i]):0,a=t-b;
+    s+=`<rect x="${x+1}" y="${H-a}" width="${bw-2}" height="${a}" fill="${B}"/><rect x="${x+1}" y="${H-a-b}" width="${bw-2}" height="${b}" fill="${BAD}"/>`;}
+  for(let t=0;t<=1;t+=.25)s+=`<text x="${30+t*(W-50)}" y="${H+14}" text-anchor="middle">${pct(t)}</text>`;
+  const tx=30+thr*(W-50);s+=`<line x1="${tx}" x2="${tx}" y1="0" y2="${H}" stroke="${css('--ink')}" stroke-dasharray="4 3"/><text x="${tx+4}" y="12">top 20 % ≥ ${pct(thr)}</text>`;
+  s+=`<text x="0" y="10">${mx}</text><text x="0" y="${H}">0</text>`;
+  $('hist').innerHTML=s+'</svg>';
+  bars($('tipo'),D.por_tipo.map(t=>({label:t.tipo,p:t.cap_pagos,g:t.cap_gps,t:t.atrasadas})),['p','g','t'],[B,A,L],Math.max(...D.por_tipo.map(t=>t.atrasadas)),{label:'Captura por perfil'});
+  $('mot').innerHTML=D.motivos.map(m=>`<div style="margin:6px 0"><div style="font-size:13px">${esc(m.motivo.replace(/N/g,'X'))}</div><div style="display:flex;align-items:center;gap:6px"><div style="height:10px;border-radius:2px;background:${A};width:${80*m.n/D.motivos[0].n}%"></div><span class="note">${m.n}</span></div></div>`).join('');
+  [...new Set(D.alertas.map(a=>a.t))].sort().forEach(t=>$('ft').insertAdjacentHTML('beforeend',`<option>${esc(t)}</option>`));
+  const draw=()=>{const q=$('q').value.toLowerCase(),f=$('ft').value;
+    $('tb').innerHTML=D.alertas.filter(a=>(!f||a.t===f)&&(!q||(a.c+' '+a.m).toLowerCase().includes(q))).map(a=>
+      `<tr><td>${esc(a.c)}<br><span class="tag">${esc(a.t)}</span></td><td class="num">${a.n}</td><td class="num">${a.f}</td><td class="num">${pct(a.p)}</td><td>${esc(a.m)}</td><td>${esc(a.a)}</td><td class="${a.y?'y1':'y0'}">${a.y?'Se atrasó':'Pagó'}</td></tr>`).join('');};
+  const csv=(n,h,rows)=>{const q=v=>/[",\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v;
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[h,...rows].map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'}));a.download=n;a.click();};
+  const fecha=f=>'2026-11-'+f.slice(0,2);
+  $('dl1').onclick=e=>{e.preventDefault();csv('predicciones_cuota_sintetico.csv',['codigo_cliente','n_cuota','fecha_esperada','probabilidad'],D.cuotas.map(c=>[c.c,c.n,fecha(c.f),c.pg]));};
+  $('dl2').onclick=e=>{e.preventDefault();csv('alertas_cuota_sintetico.csv',['codigo_cliente','n_cuota','fecha_esperada','probabilidad','motivo','accion'],D.alertas.map(a=>[a.c,a.n,fecha(a.f),a.p,a.m,a.a]));};
+  $('q').oninput=$('ft').onchange=draw;draw();
+});
+</script>
+</body>
+</html>
