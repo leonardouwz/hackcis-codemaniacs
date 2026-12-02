@@ -53,6 +53,14 @@ Sin `data/gps_diario.csv` el modelo corre solo con pagos. Si `gps/senales.py` no
 
 **Corte temporal:** las variables de pagos usan solo pagos hechos hasta la fecha de corte, y las de GPS solo días anteriores al vencimiento de cada cuota (y al 1 nov en el entregable 1). `test_pipeline.py` lo comprueba.
 
+## Demo con datos sintéticos
+
+```bash
+python app/demo/simular.py   # 498 contratos falsos -> corre el pipeline con y sin GPS -> app/demo/web/datos.json
+```
+
+Panel de análisis (solo datos sintéticos): https://codemaniacs-millennium-demo.vercel.app (código en `app/demo/web/`). Sus cifras no son resultados reales.
+
 ## Roles y carpetas
 
 | Rol | Carpeta | Qué hace |
